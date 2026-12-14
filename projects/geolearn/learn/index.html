@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#101211" />
+    <meta name="color-scheme" content="dark" />
+    <title>geolearn</title>
+    <!-- The loading screen's styles, inline so it paints before anything else
+         has downloaded. -->
+    <style>#loader{--ld-accent:var(--accent,#b5d6a7);--ld-line:#2c312d;--ld-muted:#7d837e;--p:0;z-index:100;color:var(--ld-muted);letter-spacing:.04em;background:#101211;place-content:center;justify-items:center;gap:18px;font:12px/1.4 ui-monospace,SF Mono,JetBrains Mono,Menlo,monospace;transition:opacity .45s cubic-bezier(.65,0,.35,1);display:grid;position:fixed;inset:0}#loader.out{opacity:0;pointer-events:none}#loader svg{width:168px;height:168px;overflow:visible}#loader .lines{fill:none;stroke:var(--ld-accent);stroke-width:1px;opacity:.55}#loader .rim{fill:color-mix(in srgb, var(--ld-accent) 7%, transparent);stroke:var(--ld-accent);stroke-width:1.25px}#loader .mer{transform-box:fill-box;transform-origin:50%;vector-effect:non-scaling-stroke;animation:4.8s cubic-bezier(.37,0,.63,1) infinite alternate ld-spin}#loader .mer:nth-child(2){animation-delay:-1.2s}#loader .mer:nth-child(3){animation-delay:-2.4s}#loader .mer:nth-child(4){animation-delay:-3.6s}@keyframes ld-spin{0%{transform:scaleX(1)}to{transform:scaleX(-1)}}#loader .track{fill:none;stroke:var(--ld-line);stroke-width:2px;stroke-dasharray:1 4;stroke-linecap:round}#loader .arc{fill:none;stroke:var(--ld-accent);stroke-width:2px;stroke-linecap:round;stroke-dasharray:100 100;stroke-dashoffset:calc(100 - var(--p))}#loader .sat{transform:rotate(calc(var(--p) * 3.6deg))}#loader .sat circle{fill:var(--ld-accent)}#loader .sat .glow{opacity:.25;transform-box:fill-box;transform-origin:50%;animation:1.6s ease-in-out infinite ld-pulse}@keyframes ld-pulse{50%{opacity:0;transform:scale(1.8)}}#loader p{gap:10px;margin:0;display:flex}#loader b{color:var(--ld-accent);text-align:right;font-variant-numeric:tabular-nums;min-width:4ch;font-weight:500}#loader.failed .arc,#loader.failed .sat{display:none}@media (prefers-reduced-motion:reduce){#loader .mer,#loader .sat .glow{animation:none}}</style>
+    <script type="module" crossorigin src="/projects/geolearn/assets/index-DtwqfPp1.js"></script>
+    <link rel="stylesheet" crossorigin href="/projects/geolearn/assets/index-1_nqfeU-.css">
+    <link rel="preload" as="fetch" href="/projects/geolearn/assets/world-CLeNtT59.json" crossorigin="" fetchpriority="high" id="world-data" data-bytes="564814">
+    <link rel="preload" as="fetch" href="/projects/geolearn/assets/admin-A6tEiPQl.json" crossorigin="" fetchpriority="auto" id="admin-data" data-bytes="329580">
+    <link rel="preload" as="fetch" href="/projects/geolearn/assets/flags-CGfFZDE_.json" crossorigin="" fetchpriority="low" id="flags-data" data-bytes="3089333">
+  </head>
+  <body>
+    <!-- Before anything paints: / and /learn/ are Learn, /explore/ is Explore. -->
+    <script>document.body.classList.add(location.pathname.endsWith('/explore/') ? 'view-explore' : 'view-learn')</script>
+
+    <div id="loader" role="progressbar" aria-label="Loading the map" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <svg viewBox="-80 -80 160 160" aria-hidden="true">
+        <circle class="track" r="70" />
+        <circle class="arc" r="70" pathLength="100" transform="rotate(-90)" />
+        <circle class="rim" r="46" />
+        <g class="lines">
+          <ellipse class="mer" rx="46" ry="46" />
+          <ellipse class="mer" rx="46" ry="46" />
+          <ellipse class="mer" rx="46" ry="46" />
+          <ellipse class="mer" rx="46" ry="46" />
+        </g>
+        <g class="lines">
+          <path d="M-46 0H46M-39.8 -23H39.8M-39.8 23H39.8" />
+        </g>
+        <g class="sat">
+          <circle class="glow" cy="-70" r="5" />
+          <circle cy="-70" r="3.5" />
+        </g>
+      </svg>
+      <p><span id="loader-text">Loading the world</span><b id="loader-pct">0%</b></p>
+    </div>
+    <script>
+      // The loading screen. It downloads the data files itself (the map,
+      // provinces and flags: nearly all of a first visit's bytes), so its
+      // progress is the real download, and hands each one, parsed, to main.js
+      // as geolearnLoader.world / .admin / .flags. As each arrives it is saved
+      // to the offline cache, where the service worker finds it rather than
+      // downloading it again. Downloading counts for 90%, saving and the app
+      // starting up creep through the rest, then main.js calls done(). The
+      // bar eases toward the real value each frame (CSS transitions restarted
+      // on every update would leave it trailing behind).
+      (() => {
+        const el = document.getElementById('loader');
+        const pct = document.getElementById('loader-pct');
+        const text = document.getElementById('loader-text');
+        // Once the service worker serves the page, everything comes from its
+        // cache and the app is up in a moment: no loading screen at all (it is
+        // gone before the first paint, so it never flashes). Otherwise it shows
+        // from the first paint until everything is in.
+        const cached = !!navigator.serviceWorker?.controller;
+        if (cached) el.remove();
+        try {
+          const accent = JSON.parse(localStorage.getItem('geolearn:settings'))?.accent;
+          if (/^#[0-9a-f]{6}$/i.test(accent)) document.documentElement.style.setProperty('--accent', accent);
+        } catch {}
+
+        let p = 0; // progress made
+        let shown = 0; // what the bar shows: chases p every frame
+        let cap = 85; // where the creep stops until the next stage
+        let stopped = false;
+        let onFull = null; // after done(), runs once the bar reaches 100
+        const show = (v) => (p = Math.max(p, Math.min(100, v)));
+        let last = performance.now();
+        const frame = (now) => {
+          if (stopped) return;
+          const dt = Math.min(100, now - last);
+          last = now;
+          // Creep toward the cap so the bar never sits still (dev mode has no
+          // streamed data, and starting up the code isn't measurable).
+          show(p + (cap - p) * (1 - 0.96 ** (dt / 120)));
+          shown += (p - shown) * (1 - 0.001 ** (dt / 1000));
+          if (p - shown < 0.1) shown = p;
+          el.style.setProperty('--p', shown.toFixed(2));
+          const whole = String(Math.floor(shown));
+          if (el.getAttribute('aria-valuenow') !== whole) {
+            el.setAttribute('aria-valuenow', whole);
+            pct.textContent = `${whole}%`;
+          }
+          if (onFull && shown >= 100) return onFull();
+          requestAnimationFrame(frame);
+        };
+        if (cached) stopped = true;
+        else requestAnimationFrame(frame);
+
+        let allSaved = Promise.resolve();
+        const api = (window.geolearnLoader = {
+          done() {
+            allSaved.then(() => {
+              if (cached) return;
+              show(100);
+              onFull = () =>
+                setTimeout(() => {
+                  el.classList.add('out');
+                  setTimeout(() => el.remove(), 500);
+                }, 200);
+            });
+          },
+          fail() {
+            stopped = true;
+            el.classList.add('failed');
+            text.textContent = "Couldn't load the map. Reload to try again.";
+            pct.textContent = '';
+          },
+        });
+
+        const links = [...document.querySelectorAll('link[rel="preload"][data-bytes]')];
+        if (!links.length || !window.ReadableStream) return;
+        // Streaming: the creep only ever runs a little ahead of the real bytes.
+        cap = 4;
+        const total = links.reduce((n, l) => n + +l.dataset.bytes, 0);
+        const got = new Map();
+        const pending = new Set(links.map((l) => l.id));
+        // Once the service worker is serving the page, the files come from its
+        // cache: nothing to save.
+        const save = 'caches' in window && !cached;
+        const saves = [];
+        const label = () => {
+          text.textContent = pending.has('world-data')
+            ? 'Downloading the map'
+            : pending.size
+              ? 'Downloading flags & provinces'
+              : save
+                ? 'Saving for offline use'
+                : 'Starting up';
+        };
+        label();
+
+        const stream = (link) =>
+          fetch(link.href).then(async (r) => {
+            if (!r.ok) throw new Error(`${link.id}: HTTP ${r.status}`);
+            const bytes = +link.dataset.bytes;
+            const reader = r.body.getReader();
+            const chunks = [];
+            let n = 0;
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              n += value.length;
+              got.set(link.id, Math.min(n, bytes));
+              let sum = 0;
+              for (const v of got.values()) sum += v;
+              show((90 * sum) / total);
+              cap = Math.min(90, p + 3);
+            }
+            const blob = new Blob(chunks, { type: 'application/json' });
+            if (save) {
+              const res = new Response(blob, { headers: { 'Content-Type': 'application/json' } });
+              saves.push(caches.open('geolearn').then((c) => c.put(link.href, res)).catch(() => {}));
+            }
+            return JSON.parse(await blob.text());
+          });
+
+        const streams = links.map((link) => {
+          const data = stream(link).finally(() => {
+            pending.delete(link.id);
+            if (!pending.size) cap = 97;
+            label();
+          });
+          // Rejections are handled by main.js, which falls back to a plain fetch.
+          data.catch(() => {});
+          api[link.id.replace(/-data$/, '')] = data;
+          return data;
+        });
+        // Each file's save is queued before its stream resolves.
+        allSaved = Promise.allSettled(streams).then(() => Promise.allSettled(saves));
+      })();
+    </script>
+
+    <canvas id="map" aria-label="World map"></canvas>
+
+    <header class="bar top">
+      <span class="wordmark">geolearn</span>
+      <nav class="views" aria-label="Mode">
+        <a href="/learn/" id="learn-link">Learn</a>
+        <a href="/explore/" id="explore-link">Explore</a>
+      </nav>
+      <nav class="actions">
+        <!-- On narrow screens the projection switch lives up here, clear of
+             the sheets, and stays during a quiz. -->
+        <div class="proj" role="radiogroup" aria-label="Projection">
+          <button type="button" role="radio" data-mode="globe" aria-label="Globe" title="Globe">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><ellipse cx="12" cy="12" rx="3.6" ry="8.5" /><path d="M3.5 12h17" /></svg>
+          </button>
+          <button type="button" role="radio" data-mode="flat" aria-label="Flat map" title="Flat map">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="1.5" /><path d="M3 12h18M9 5.5v13M15 5.5v13" /></svg>
+          </button>
+        </div>
+        <button class="link" id="countries-btn" aria-expanded="false" aria-controls="countries" aria-label="Countries">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <span class="txt">countries</span>
+        </button>
+        <button class="link" id="settings-btn" aria-expanded="false" aria-controls="settings" aria-label="Settings">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg>
+          <span class="txt">settings</span>
+        </button>
+      </nav>
+    </header>
+
+    <div class="scrim" id="scrim" hidden></div>
+    <section id="settings" class="panel" hidden aria-label="Settings">
+      <div class="panel-head">
+        <span class="label">Accent</span>
+        <button class="link muted" id="reset-btn">reset</button>
+      </div>
+      <div class="swatches" id="swatches"></div>
+      <label class="custom">
+        <input type="color" id="custom-color" />
+        <span>Custom</span>
+        <code id="custom-hex"></code>
+      </label>
+    </section>
+
+    <section id="countries" class="panel countries" hidden aria-label="Countries">
+      <div class="panel-head">
+        <span class="label">Countries</span>
+        <span class="count" id="country-count" aria-live="polite"></span>
+      </div>
+      <input type="search" id="country-search" placeholder="Search" autocomplete="off" spellcheck="false" />
+      <div class="chips" id="continent-chips" role="group" aria-label="Continent"></div>
+      <div class="chips sub" id="region-chips" role="group" aria-label="Region" hidden></div>
+      <ul class="country-list" id="country-list"></ul>
+      <p class="empty" id="country-empty" hidden>No matches</p>
+    </section>
+
+    <!-- Learn: what to learn, and how. -->
+    <section id="learn" class="dock learn" hidden aria-label="Learn">
+      <header class="learn-head">
+        <h1>Learn</h1>
+        <div class="overall" id="learn-overall"></div>
+      </header>
+
+      <div class="seg" id="learn-mode" role="radiogroup" aria-label="What to learn">
+        <button type="button" role="radio" data-preset="map">Map</button>
+        <button type="button" role="radio" data-preset="flags">Flags</button>
+        <button type="button" role="radio" data-preset="mix">Both</button>
+      </div>
+
+      <div class="section-head"><span class="label">Decks</span><span class="hint">continents or Earth</span></div>
+      <div class="deck-grid" id="deck-grid"></div>
+
+      <details class="options" id="learn-options">
+        <summary><span class="label">Options</span><span class="chev-box" aria-hidden="true"><i class="chevron"></i></span></summary>
+        <label class="opt switch"><span class="opt-name">Include territories &amp; disputed areas<small>Greenland, Hong Kong, Western Sahara, etc.</small></span><input type="checkbox" id="opt-territories" /></label>
+        <label class="opt switch"><span class="opt-name">Automatically move on after a right answer</span><input type="checkbox" id="opt-autonext" /></label>
+        <button type="button" class="link muted danger" id="opt-reset">Forget all progress</button>
+      </details>
+
+      <footer class="learn-foot">
+        <button type="button" class="primary big" id="learn-start"><span id="learn-start-label">Start</span></button>
+        <p class="start-note" id="learn-start-note"></p>
+      </footer>
+    </section>
+
+    <!-- A Learn session: one card at a time. -->
+    <section id="card" class="dock card" hidden aria-label="Quiz">
+      <!-- Narrow screens: pull the card down by this (or anywhere on it) to
+           see more of the map, and back up. -->
+      <button type="button" class="grabber" id="card-grab" aria-label="Hide the card" aria-expanded="true"></button>
+      <div class="panel-head">
+        <span class="label" id="card-deck"></span>
+        <button class="link muted" id="card-exit" aria-label="Exit quiz"><span class="txt">exit</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></button>
+      </div>
+      <div class="progress-row">
+        <div class="meter" aria-hidden="true"><i id="card-meter"></i></div>
+        <span class="count" id="card-count"></span>
+      </div>
+      <div class="card-body" id="card-body" data-state="ask">
+        <div class="card-top">
+          <p class="verdict" id="card-verdict" aria-live="polite"></p>
+          <span class="pips" id="card-pips"></span>
+        </div>
+        <!-- Laid out like the Explore sidebar: flag, name, official name, facts. -->
+        <div class="flag card-flag" id="card-flag-box"><img id="card-flag" alt="" /></div>
+        <h2 id="card-name"></h2>
+        <p class="sub" id="card-sub"></p>
+        <div class="choices" id="card-choices" hidden></div>
+        <form class="typed" id="card-typed" hidden autocomplete="off">
+          <input id="card-input" type="text" placeholder="Type a country" spellcheck="false" autocapitalize="off" aria-label="Your answer" />
+          <ul class="suggest" id="card-suggest" role="listbox"></ul>
+        </form>
+        <p class="official" id="card-official" hidden></p>
+        <dl class="facts" id="card-facts"></dl>
+        <div class="card-actions">
+          <!-- Narrow screens: the answer in one line, beside Next, so the card
+               keeps its size once answered. -->
+          <div class="answer-strip" id="card-answer" hidden><img alt="" /><span><b></b><small></small></span></div>
+          <button type="button" class="link muted skip" id="card-skip">I don't know</button>
+          <button type="button" class="link muted override" id="card-override" title="Count this answer as right">I was right</button>
+          <button type="button" class="primary" id="card-next">Next <kbd>space</kbd></button>
+        </div>
+      </div>
+      <div class="card-end" id="card-end" hidden aria-live="polite">
+        <h2 id="end-title"></h2>
+        <p id="end-text"></p>
+        <div class="end-stats" id="end-stats"></div>
+        <span class="label" id="end-tricky-head">Trickiest</span>
+        <ul class="tricky" id="end-tricky"></ul>
+        <div class="end-actions">
+          <button type="button" class="ghost" id="end-again">Again</button>
+          <button type="button" class="primary" id="end-done">Back to decks</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- The question, over the map where your eyes already are. -->
+    <section class="prompt" id="prompt" hidden aria-live="polite">
+      <span class="prompt-label" id="prompt-label"></span>
+      <span class="prompt-name" id="prompt-name"></span>
+      <div class="flag prompt-flag" id="prompt-flag-box" hidden><img id="prompt-flag" alt="" /></div>
+      <div class="prompt-slot" id="prompt-slot"></div>
+    </section>
+
+    <aside id="info" class="info" hidden aria-label="Details" aria-live="polite">
+      <div class="panel-head">
+        <span class="label" id="info-kind"></span>
+        <span class="head-actions">
+          <button class="link muted" id="info-close">close</button>
+        </span>
+      </div>
+      <div class="flag" id="info-flag-box" hidden><img id="info-flag" alt="" /></div>
+      <h2 id="info-name"></h2>
+      <p class="official" id="info-official" hidden></p>
+      <dl class="facts" id="info-facts"></dl>
+    </aside>
+
+    <div id="hover-label" class="hover-label" hidden></div>
+
+    <footer class="bar bottom">
+      <div class="toggle" role="radiogroup" aria-label="Projection">
+        <button role="radio" data-mode="globe" aria-checked="true">Globe</button>
+        <button role="radio" data-mode="flat" aria-checked="false">Mercator</button>
+      </div>
+    </footer>
+
+  </body>
+</html>

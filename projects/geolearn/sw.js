@@ -2,7 +2,7 @@
 //
 // - Built assets (/assets/*) have content hashes in their names, so they never
 //   change: served cache-first.
-// - The pages (Learn at / and Explore at /globe/) are served from cache immediately and
+// - The pages (Learn at / and /learn/, Explore at /explore/) are served from cache immediately and
 //   refreshed in the background (stale-while-revalidate). A new deploy
 //   therefore shows up on the visit after it is fetched.
 // - Whenever a fresh page arrives, cached assets referenced by none of the
@@ -12,10 +12,10 @@
 
 const CACHE = 'geolearn';
 const scope = new URL(self.registration.scope);
-const PAGES = ['', 'globe/'].map((p) => new URL(p, scope).href);
+const PAGES = ['', 'learn/', 'explore/'].map((p) => new URL(p, scope).href);
 
 // The cache key for a navigation, or null for anything that isn't one of the
-// pages (including /globe without its slash, which the server redirects).
+// pages (including /learn or /explore without its slash, which the server redirects).
 function pageFor(href) {
   const url = new URL(href);
   url.search = '';
