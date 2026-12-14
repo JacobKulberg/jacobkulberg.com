@@ -9,11 +9,11 @@
     <!-- The loading screen's styles, inline so it paints before anything else
          has downloaded. -->
     <style>#loader{--ld-accent:var(--accent,#b5d6a7);--ld-line:#2c312d;--ld-muted:#7d837e;--p:0;z-index:100;color:var(--ld-muted);letter-spacing:.04em;background:#101211;place-content:center;justify-items:center;gap:18px;font:12px/1.4 ui-monospace,SF Mono,JetBrains Mono,Menlo,monospace;transition:opacity .45s cubic-bezier(.65,0,.35,1);display:grid;position:fixed;inset:0}#loader.out{opacity:0;pointer-events:none}#loader svg{width:168px;height:168px;overflow:visible}#loader .lines{fill:none;stroke:var(--ld-accent);stroke-width:1px;opacity:.55}#loader .rim{fill:color-mix(in srgb, var(--ld-accent) 7%, transparent);stroke:var(--ld-accent);stroke-width:1.25px}#loader .mer{transform-box:fill-box;transform-origin:50%;vector-effect:non-scaling-stroke;animation:4.8s cubic-bezier(.37,0,.63,1) infinite alternate ld-spin}#loader .mer:nth-child(2){animation-delay:-1.2s}#loader .mer:nth-child(3){animation-delay:-2.4s}#loader .mer:nth-child(4){animation-delay:-3.6s}@keyframes ld-spin{0%{transform:scaleX(1)}to{transform:scaleX(-1)}}#loader .track{fill:none;stroke:var(--ld-line);stroke-width:2px;stroke-dasharray:1 4;stroke-linecap:round}#loader .arc{fill:none;stroke:var(--ld-accent);stroke-width:2px;stroke-linecap:round;stroke-dasharray:100 100;stroke-dashoffset:calc(100 - var(--p))}#loader .sat{transform:rotate(calc(var(--p) * 3.6deg))}#loader .sat circle{fill:var(--ld-accent)}#loader .sat .glow{opacity:.25;transform-box:fill-box;transform-origin:50%;animation:1.6s ease-in-out infinite ld-pulse}@keyframes ld-pulse{50%{opacity:0;transform:scale(1.8)}}#loader p{gap:10px;margin:0;display:flex}#loader b{color:var(--ld-accent);text-align:right;font-variant-numeric:tabular-nums;min-width:4ch;font-weight:500}#loader.failed .arc,#loader.failed .sat{display:none}@media (prefers-reduced-motion:reduce){#loader .mer,#loader .sat .glow{animation:none}}</style>
-    <script type="module" crossorigin src="/projects/geolearn/assets/index-ChTxgJ_R.js"></script>
-    <link rel="stylesheet" crossorigin href="/projects/geolearn/assets/index-BbOlkP2j.css">
-    <link rel="preload" as="fetch" href="/projects/geolearn/assets/world-CLeNtT59.json" crossorigin="" fetchpriority="high" id="world-data" data-bytes="564814">
-    <link rel="preload" as="fetch" href="/projects/geolearn/assets/admin-A6tEiPQl.json" crossorigin="" fetchpriority="auto" id="admin-data" data-bytes="329580">
-    <link rel="preload" as="fetch" href="/projects/geolearn/assets/flags-CGfFZDE_.json" crossorigin="" fetchpriority="low" id="flags-data" data-bytes="3089333">
+    <script type="module" crossorigin src="/assets/index-C0KQobfD.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BtqHsx_H.css">
+    <link rel="preload" as="fetch" href="/assets/world-CLeNtT59.json" crossorigin="" fetchpriority="high" id="world-data" data-bytes="564814">
+    <link rel="preload" as="fetch" href="/assets/admin-A6tEiPQl.json" crossorigin="" fetchpriority="auto" id="admin-data" data-bytes="329580">
+    <link rel="preload" as="fetch" href="/assets/flags-CGfFZDE_.json" crossorigin="" fetchpriority="low" id="flags-data" data-bytes="3089333">
   </head>
   <body>
     <!-- Before anything paints: / and /learn/ are Learn, /explore/ is Explore.
@@ -253,7 +253,7 @@
         <button type="button" role="radio" data-preset="mix">Both</button>
       </div>
 
-      <div class="section-head"><span class="label">Decks</span><span class="hint">continents or Earth</span></div>
+      <div class="section-head"><span class="label">Decks</span></div>
       <div class="deck-grid" id="deck-grid"></div>
 
       <details class="options" id="learn-options">
